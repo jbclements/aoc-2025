@@ -1,0 +1,127 @@
+#lang rhombus
+
+import:
+  "../aoc_api.rhm"
+  "../reducers.rhm"
+
+(10..14)
+
+[& 10 .. 14]
+
+def x :: Int = 14
+
+fun is_even(i :: Int) :: Boolean :
+  (i mod 2) == 0
+
+fun part_range(digits :: Int):
+  when (! is_even(digits)):
+  | error(@str{number of digits not even: @digits})
+  def half_digits :: Int = digits / 2
+  def multiplier = math.expt(10,half_digits)
+  for PairList (i in math.expt(10,half_digits - 1)..multiplier):
+    i * multiplier + i
+
+check part_range(2) ~is PairList(& [11,22,33,44,55,66,77,88,99])
+
+check part_range(3) ~throws "number of digits not even"
+
+check part_range(4).take(4) ~is PairList(& [1010,1111,1212,1313])
+
+fun
+| sli_help(PairList(),l2,accum):
+    accum.reverse()
+| sli_help(l1,PairList(),accum):
+    accum.reverse()
+| sli_help(PairList.cons(f1,r1),PairList.cons(f2,r2),accum):
+    cond
+    | f1 == f2 : sli_help(r1,r2,PairList.cons(f1,accum))
+    | f1 < f2 :  sli_help(r1,PairList.cons(f2,r2),accum)
+    | ~else :    sli_help(PairList.cons(f1,r1),r2,accum)
+
+
+fun sorted_list_intersect(a,b): sli_help(a,b,PairList())
+
+PairList(& [3,4,5])
+
+check sorted_list_intersect(PairList[3,4,5],PairList[3,4,5]) ~is PairList[3,4,5]
+check sli_help(PairList[],PairList[],PairList[8,9,10]) ~is PairList[10,9,8]
+
+check:
+  sli_help(PairList(& 1..8, & 15..24),
+           PairList(& 6..17, & 23..28, & 100..1001),
+           PairList())
+  ~is PairList(6, 7, 15, 16, 23)
+
+// given a string such as "4-15", construct the range 4..15
+fun str_range(s :: String):
+  match s.split("-"):
+  | [n1,n2] : n1.to_int()..n2.to_int()
+
+fun sort_ranges(lor):
+  lor.sort((_.start() < _.start()))
+
+check sort_ranges([7..10,3..4]) ~is [3..4,7..10]
+
+// a rangelist is a list of integer ranges, where the end of every range
+// is equal to or less than the start of the next one
+fun is_rangelist(l):
+  for reducers.And (i in 0..l.length() - 1):
+    l[i].end() <= l[i+1].start()
+
+fun rangelist_check(l):
+  when ! is_rangelist(l)
+  | error("not a rangelist: "++l)
+  l
+
+class Tup2(a,b)
+
+def doubled_nums:
+  Sequence.make(
+  ~initial_position: Tup2(10,1),
+  ~position_to_element: fun(Tup2(a,b)): b*a + b,
+  ~position_to_next: fun(Tup2(a,b)) :
+                       if b+1 == a
+                       | Tup2(a*10,a)
+                       | Tup2(a,b+1))
+
+for List:
+  each:
+    i: 1..20
+    j: doubled_nums
+  j
+
+fun sequence_rangelist_intersect(seq,rl):
+  def (_,found):
+    for values(rl = rl, found = []):
+      each i: seq
+      break_when: rl == []
+      def i_in = (i in rl[0])
+      def i_bigger = (i >= rl[0].end())
+      def new_found = if i_in | ([i]++found) | found
+      def new_rl = if i_bigger | List.rest(rl) | rl
+      values(new_rl, new_found)
+  found.reverse()
+
+
+block:
+  let sri = sequence_rangelist_intersect
+  check sri([4,6,8],[5..10]) ~is [6,8]
+  check sri([10],[1..3, 8..12]) ~is [10]
+
+
+
+check:
+  sequence_rangelist_intersect([11,22,33,44,55],[15..25,43..50])
+  ~is: [22,44]
+
+  
+
+// given a list of ranges, produce one long list
+
+aoc_api.day_input(2)
+  .split(",")
+  .map(String.trim(_))
+  .map(str_range(_))
+  |> sort_ranges(_)
+  |> rangelist_check(_)
+//  |> multiconcat
