@@ -10,6 +10,8 @@ import:
 
 def x :: Int = 14
 
+def test_input = "11-22,95-115,998-1012,1188511880-1188511890,222220-222224,1698522-1698528,446443-446449,38593856-38593862,565653-565659,824824821-824824827,2121212118-2121212124"
+
 fun is_even(i :: Int) :: Boolean :
   (i mod 2) == 0
 
@@ -55,7 +57,7 @@ check:
 // given a string such as "4-15", construct the range 4..15
 fun str_range(s :: String):
   match s.split("-"):
-  | [n1,n2] : n1.to_int()..n2.to_int()
+  | [n1,n2] : n1.to_int()..(n2.to_int()+1)
 
 fun sort_ranges(lor):
   lor.sort((_.start() < _.start()))
@@ -73,16 +75,92 @@ fun rangelist_check(l):
   | error("not a rangelist: "++l)
   l
 
-class Tup2(a,b)
+interface SequenceRepr:
+  method to_element()
+  method to_next()
+
+// represents the sequence of doubled_nums, e.g. 11,22,..,99,1010,1111,...
+class Tup2(a,b):
+  implements SequenceRepr
+  
+  override to_element():
+    b*a + b
+
+  override to_next():
+    if b+1 == a
+    | Tup2(a*10,a)
+    | Tup2(a,b+1)
+
+// represents the sequence of tripled_nums, e.g. 11,22,..,99,1010,1111,...
+class Tup3(a,b):
+  implements SequenceRepr
+  
+  override to_element():
+    b*a*a + b*a + b
+
+  override to_next():
+    if b+1 == a
+    | Tup2(a*10,a)
+    | Tup2(a,b+1)
+
+class TupN(a,b,reps):
+  implements SequenceRepr
+
+  override to_element():
+    for reducers.Sum (i in 0..reps):
+      b * (a ** i)
+
+  override to_next():
+    if b+1 == a
+    | TupN(a*10,a,reps)
+    | TupN(a,b+1,reps)
+
+
+
+fun seq_compare(s1,s2,limit):
+  def i1 = s1.to_element()
+  def i2 = s2.to_element()
+  if i1 >= limit
+  | #true
+  | if i1 == i2:
+    | seq_compare(s1.to_next(),s2.to_next(),limit)
+    | [s1,s2]
+
+seq_compare(Tup2(10,1),TupN(10,1,2),1000000)
+
+
+class Tup(a,b)
 
 def doubled_nums:
   Sequence.make(
-  ~initial_position: Tup2(10,1),
-  ~position_to_element: fun(Tup2(a,b)): b*a + b,
-  ~position_to_next: fun(Tup2(a,b)) :
+  ~initial_position: Tup(10,1),
+  ~position_to_element: fun(Tup(a,b)): b*a + b,
+  ~position_to_next: fun(Tup(a,b)) :
                        if b+1 == a
-                       | Tup2(a*10,a)
-                       | Tup2(a,b+1))
+                       | Tup(a*10,a)
+                       | Tup(a,b+1))
+
+/* interesting.... there doesn't seem to be an idiomatic way to
+   use sequences when I want control over when to pull another element.
+   This might fall under the umbrella of "how should streams work in Rhombus"? */
+
+/* I'm just going to re-code the doubled-nums to use an explicit key and next
+   operation. */
+
+// a doubled-nums-state is a Tup2 with 'a', the max of this range, and 'b', the index
+// within this range
+
+// ... oh! these should be methods of the Tup2 class.
+
+check Tup2(100,10).to_element() ~is 1010
+check Tup2(100,10).to_next() ~is Tup2(100,11)
+check Tup2(100,99).to_next() ~is Tup2(1000,100)
+
+check Tup3(10,3).to_element() ~is 333
+check Tup3(100,42).to_element() ~is 424242
+check Tup2(100,10).to_next() ~is Tup2(100,11)
+check Tup2(100,99).to_next() ~is Tup2(1000,100)
+
 
 for List:
   each:
@@ -90,38 +168,115 @@ for List:
     j: doubled_nums
   j
 
+operator (x :: Int) below (y::Range):
+  ~associativity: ~none
+  ~weaker_than: ..
+  x < y.start()
+
+fun sequence_rangelist_intersect(seq :: SequenceRepr,rangelist):
+  sri(seq,rangelist)
+
+// helper function
+fun:
+| sri(seq,[]):
+    []
+| sri(seq :: SequenceRepr,[range1, rangerest, ...]):
+    def i = seq.to_element()
+    cond
+    | i below range1: sri(seq.to_next(),[range1, rangerest, ...])
+    | i in range1: [i] ++ sri(seq.to_next(),[range1, rangerest, ...])
+    | ~else sri(seq,[rangerest, ...])
+
+  /*
+
 fun sequence_rangelist_intersect(seq,rl):
   def (_,found):
-    for values(rl = rl, found = []):
+    for values(rl = rl, found = [], ):
       each i: seq
+      println(@str{rl: @rl})
       break_when: rl == []
-      def i_in = (i in rl[0])
-      def i_bigger = (i >= rl[0].end())
+      for values(rl = rl, was_found = #false):
+        break_when: rl == []
+        
+      def i_in = (i in rl[0]) // is i in the first range?
+      def i_bigger = (i >= rl[0].end()) // is i >= the end of the first range
       def new_found = if i_in | ([i]++found) | found
       def new_rl = if i_bigger | List.rest(rl) | rl
+      println(@str{new_rl: @new_rl})
       values(new_rl, new_found)
   found.reverse()
-
+*/
 
 block:
-  let sri = sequence_rangelist_intersect
-  check sri([4,6,8],[5..10]) ~is [6,8]
-  check sri([10],[1..3, 8..12]) ~is [10]
+  let sritest = sequence_rangelist_intersect
+  check sritest(Tup2(10,1),[5..30]) ~is [11,22]
 
 
 
 check:
-  sequence_rangelist_intersect([11,22,33,44,55],[15..25,43..50])
+  sequence_rangelist_intersect(Tup2(10,1),[15..25,43..50])
   ~is: [22,44]
 
-  
+fun sumnums(nums):
+  for reducers.Sum (i in nums):
+    i
+
+check sumnums([4,5,16]) ~is 25
+
+// there's probably a nicer way to do this than creating a helper function....
+fun list_to_set(l :: List):
+  Set(& l)
+
 
 // given a list of ranges, produce one long list
 
-aoc_api.day_input(2)
+def input = aoc_api.day_input(2)
+
+def rangelist = input
   .split(",")
   .map(String.trim(_))
   .map(str_range(_))
   |> sort_ranges(_)
   |> rangelist_check(_)
+
+def maxlen = @str{@rangelist.last.end()}.length()
+
+fun n_rep_hits(reps :: Int):
+  sequence_rangelist_intersect(TupN(10,1,reps),rangelist)
+    |> list_to_set(_)
+
+
+def doubles = input
+  .split(",")
+  .map(String.trim(_))
+  .map(str_range(_))
+  |> sort_ranges(_)
+  |> rangelist_check(_)
+  |> sequence_rangelist_intersect(Tup2(10,1),_)
+  |> list_to_set(_)
+
+check doubles ~is n_rep_hits(2)
+
+Set.subtract(doubles,n_rep_hits(2))
+Set.subtract(n_rep_hits(2), doubles)
+//  |> Set(& _)
+
+def expected = 1227775554
+
+
 //  |> multiconcat
+
+def triples = input
+  .split(",")
+  .map(String.trim(_))
+  .map(str_range(_))
+  |> sort_ranges(_)
+  |> rangelist_check(_)
+  |> sequence_rangelist_intersect(Tup3(10,1),_)
+  |> list_to_set(_)
+// |> Set(& _)
+
+def allhits = for List (reps in 2..(maxlen+1)):
+  n_rep_hits(reps)
+
+sumnums(Set.union(& allhits))

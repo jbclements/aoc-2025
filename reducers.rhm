@@ -132,7 +132,7 @@ defn.macro 'lf_step_defs [$new_accum, $accum] $e':
 expr.macro 'lf_step_result [$new_accum, $accum]':
   '$new_accum'
 
-// make sure it actually does short-cutting:
+// test
 fun go_3():
   for FilterList:
     each i: [4,-1,9,8,-14,7]
@@ -208,3 +208,5 @@ check:
   (for String (a : 0..4):
      "a = " ++ to_string(a) ++ "\n")
   ~is "a = 0\na = 1\na = 2\na = 3\n"
+
+
