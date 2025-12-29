@@ -1,0 +1,160 @@
+#lang rhombus
+
+import:
+  "../aoc_api.rhm"
+  "../reducers.rhm"
+
+// a grid is represented as a list of strings
+
+def test_input = @str|{..@@.@@@@.
+@@@.@.@.@@
+@@@@@.@.@@
+@.@@@@..@.
+@@.@@@@.@@
+.@@@@@@@.@
+.@.@.@.@@@
+@.@@@.@@@@
+.@@@@@@@@.
+@.@.@@@.@.}|
+
+def input = test_input // aoc_api.day_input(4)
+
+def lines = input
+  .split("\n")
+  .filter(~skip: fun (n): n == "\n")
+
+fun list_to_set(l :: List):
+  Set(& l)
+
+def sizes = lines.map(fun (n): n.length())
+  |> list_to_set(_)
+
+when sizes.length() != 1
+| error(@str{expected set of size one, got @sizes})
+
+def x_max = sizes.to_list()[0]
+def y_max = lines.length()
+
+def l1 = lines[0]
+
+fun grid_ref(x :: Int, y :: Int) :: Char :
+  cond
+  | x < 0 || x >= x_max || y < 0 || y >= y_max : Char"_"
+  | ~else: lines[y][x]
+
+check grid_ref(3,-4) ~is Char"_"
+check grid_ref(4,0) ~is Char"."
+check grid_ref(0,3) ~is Char"@"
+check grid_ref(10,0) ~is Char"_"
+
+def diffs = for List:
+  each dx in -1..2
+  each dy in -1..2
+  skip_when dx == 0 && dy == 0
+  [dx,dy]
+
+
+/*
+def tups = for List:
+  each j in 1..size
+  each i in 0..j
+  [i,j]
+
+// wow, no bool-safe maybe?
+
+interface Option
+
+class Some(val):
+  implements Option
+
+class None():
+  implements Option
+
+fun sequence_first(s :: Sequence) :: Option:
+  def (atleastone, firstval):
+    for values(atleastone = #false, firstval = #false):
+      each:
+        i in 0..1
+        item in s
+      values(#true,item)
+  match atleastone
+  | #true : Some(firstval)
+  | #false : None
+
+
+fun
+| argmax([], f):
+    error(@str{expected nonempty list as input})
+| argmax(l :: List, f):
+    for values(bestitem = l[0], bestval = f(l[0])):
+      each item in List.rest(l)
+      def nextval = f(item)
+      if nextval > bestval
+      | values(item,nextval)
+      | values(bestitem,bestval)
+
+
+fun digits_to_num_maker(s :: String):
+  fun ([i,j]) :: Int:
+    str([s[i], s[j]]).to_number()
+
+check digits_to_num_maker("19283764")([2,4]) ~is 23
+
+fun digits_to_num([i,j]) :: Int:
+  str([l1[i], l1[j]]).to_number()
+
+tups
+  |> argmax(_,digits_to_num)
+
+fun line_max(digits :: String):
+  def digits_to_num = digits_to_num_maker(digits)
+  def (pair, val) = tups
+    |> argmax(_, digits_to_num)
+  val
+
+line_max(lines[0])
+
+for reducers.Sum (line in lines):
+  line_max(line)
+
+// okay, wow, this can be way way better
+
+// given a string, the character to start at, and a number of digits remaining,
+// return a list of List[idx,digit], where each idx is relative to the character after
+// the prior one, so
+// [[1,9],[3,9]] represents indexes 1 and 1 + 1 + 3 = 5
+fun find_best_substring(s :: String, d :: Nat):
+  cond
+  | d == 0 : []
+  | ~else :
+      when s.length() == 0
+      | error(@str{find_best_substring called with empty string and d > 0})
+      def (idx,maxdigit):
+        find_first_instance_of_largest_digit(s.substring(0..s.length()+1-d))
+      [[idx,maxdigit]] ++ find_best_substring(s.substring(idx+1 ..),d-1)
+
+
+// given a string, return the index (and the digit) of the first occurrence of the largest digit
+fun find_first_instance_of_largest_digit(s :: String):
+  argmax((0..s.length()).to_list(),(fun (idx): str([s[idx]]).to_number()))
+
+
+check find_first_instance_of_largest_digit("12345") ~is values(4,5)
+
+
+check find_best_substring("9999",2) ~is [[0,9],[0,9]]
+check find_best_substring("8999",2) ~is [[1,9],[0,9]]
+check find_best_substring("345678",2) ~is [[4,7],[0,8]]
+check find_best_substring("345678",3) ~is [[3,6],[0,7],[0,8]]
+
+fun find_best_12(s :: String):
+  def [[_,d],...] = find_best_substring(s,12)
+  ([d,...]
+     .map(fun (d): @str{@d})
+     |> (fun (x): String.append(& x))(_)).to_number()
+
+find_best_12("5322532524412431424224553433255235332456444432543425324265123263732352855273513551554412243351423435")
+
+for reducers.Sum:
+  each line in lines
+  find_best_12(line)*/

@@ -6,6 +6,7 @@ export:
   Sum
   FilterList
   String
+  // Count
 
 // halt on the first non-false value
 reducer.macro 'Or':
